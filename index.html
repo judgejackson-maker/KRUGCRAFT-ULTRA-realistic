@@ -1,180 +1,761 @@
 
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>KRUGCRAFT ULTRA</title>
+
 <style>
-body{margin:0;overflow:hidden;background:#87ceeb;font-family:Arial}
-#info{position:fixed;top:15px;left:15px;color:white;
-background:#0009;padding:12px;border-radius:10px;z-index:2}
-#cross{position:fixed;top:50%;left:50%;color:white;
-transform:translate(-50%,-50%);font-size:25px;pointer-events:none}
-#hotbar{position:fixed;bottom:20px;left:50%;
-transform:translateX(-50%);display:flex;gap:6px}
-.slot{width:48px;height:48px;border:3px solid #aaa;
-background:#333c;color:white;display:grid;place-items:center}
-.slot.active{border-color:white;background:#777c}
+*{box-sizing:border-box}
+body{
+ margin:0;overflow:hidden;
+ background:#78bce8;
+ font-family:Arial,sans-serif;
+ user-select:none;
+}
+canvas{display:block}
+#top{
+ position:fixed;top:12px;left:12px;
+ color:white;background:#0008;
+ padding:12px 16px;border-radius:8px;
+ font-size:14px;line-height:1.7;
+ pointer-events:none;z-index:2;
+}
+#crosshair{
+ position:fixed;top:50%;left:50%;
+ transform:translate(-50%,-50%);
+ color:white;font-size:25px;
+ text-shadow:1px 1px 3px black;
+ pointer-events:none;z-index:3;
+}
+#hotbar{
+ position:fixed;bottom:20px;left:50%;
+ transform:translateX(-50%);
+ display:flex;gap:5px;z-index:4;
+}
+.slot{
+ width:54px;height:54px;
+ background:#333b;border:3px solid #aaa;
+ display:flex;align-items:center;justify-content:center;
+ flex-direction:column;color:white;
+ font-size:10px;cursor:pointer;
+ text-shadow:1px 1px 2px black;
+}
+.slot.active{border:3px solid white;background:#777d}
+.slot .symbol{font-size:25px}
+#overlay{
+ position:fixed;inset:0;z-index:10;
+ background:#0009;
+ display:flex;align-items:center;
+ justify-content:center;
+}
+.panel{
+ background:linear-gradient(145deg,#263e30,#17251e);
+ color:white;text-align:center;
+ padding:32px;width:min(420px,90%);
+ border:2px solid #8cb77a;
+ border-radius:12px;
+ box-shadow:0 10px 50px #0009;
+}
+.panel h1{font-size:35px;margin:0 0 8px}
+.panel p{color:#d4e6d0;line-height:1.6}
+.mainbtn{
+ background:#69a84b;border:2px solid #a4d18c;
+ padding:13px 28px;color:white;
+ font-size:18px;font-weight:bold;
+ cursor:pointer;border-radius:5px;
+}
+.mainbtn:hover{background:#83c75c}
+#tools{
+ position:fixed;right:12px;top:12px;
+ display:flex;gap:7px;z-index:5;
+}
+.toolbtn{
+ background:#263d2ccc;color:white;
+ border:1px solid #aaa;border-radius:5px;
+ padding:9px 12px;cursor:pointer;
+}
+#toast{
+ position:fixed;top:100px;left:50%;
+ transform:translateX(-50%);
+ background:#000a;color:white;
+ padding:9px 16px;border-radius:6px;
+ opacity:0;transition:opacity .2s;
+ pointer-events:none;z-index:8;
+}
+#help{
+ position:fixed;bottom:90px;left:50%;
+ transform:translateX(-50%);
+ color:white;background:#0007;
+ padding:7px 12px;border-radius:6px;
+ font-size:12px;white-space:nowrap;
+ pointer-events:none;
+}
 </style>
+
+<script type="importmap">
+{
+ "imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+ }
+}
+</script>
 </head>
+
 <body>
-<div id="info">KRUGCRAFT ULTRA<br>Click to play<br>WASD = Move | Space = Jump</div>
-<div id="cross">+</div>
+
+<div id="top">
+ <b>KRUGCRAFT ULTRA</b><br>
+ <span id="coords">Loading world...</span><br>
+ <span id="blockCount">Blocks: 0</span>
+</div>
+
+<div id="tools">
+ <button class="toolbtn" id="save">💾 Save</button>
+ <button class="toolbtn" id="fullscreen">⛶ Fullscreen</button>
+</div>
+
+<div id="crosshair">+</div>
+<div id="toast"></div>
+<div id="help">WASD Move · SPACE Jump · Left Click Break · Right Click Place</div>
 <div id="hotbar"></div>
+
+<div id="overlay">
+ <div class="panel">
+  <h1>⛏️ KRUGCRAFT</h1>
+  <h2>ULTRA EDITION</h2>
+  <p>
+   Explore your own block world.<br>
+   Mine blocks, build structures and explore forests.
+  </p>
+  <button class="mainbtn" id="play">PLAY WORLD</button>
+  <p style="font-size:12px">WASD to move · Mouse to look around</p>
+ </div>
+</div>
+
 <script type="module">
-import * as THREE from
-'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
+import * as THREE from 'three';
 import {PointerLockControls} from
-'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/controls/PointerLockControls.js';
+'three/addons/controls/PointerLockControls.js';
 
-const scene=new THREE.Scene();
-scene.background=new THREE.Color(0x87ceeb);
-scene.fog=new THREE.Fog(0x87ceeb,25,90);
+// ===================================
+// KRUGCRAFT ULTRA
+// ===================================
 
-const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,150);
-camera.position.set(0,5,8);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87c9f5);
+scene.fog = new THREE.Fog(0x87c9f5,35,100);
 
-const renderer=new THREE.WebGLRenderer({antialias:true});
+const camera = new THREE.PerspectiveCamera(
+ 75,innerWidth/innerHeight,0.1,180
+);
+
+const renderer = new THREE.WebGLRenderer({
+ antialias:false,
+ powerPreference:"high-performance"
+});
+
 renderer.setSize(innerWidth,innerHeight);
-renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.15;
+
 document.body.appendChild(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0xffffff,0x64734c,2));
-const sun=new THREE.DirectionalLight(0xffffff,2);
-sun.position.set(20,35,10);
+const controls=new PointerLockControls(camera,document.body);
+
+// ===================================
+// LIGHTING
+// ===================================
+
+scene.add(new THREE.HemisphereLight(0xc8e8ff,0x62523a,2));
+
+const sun=new THREE.DirectionalLight(0xfff1ce,2.3);
+sun.position.set(-30,50,25);
 sun.castShadow=true;
+sun.shadow.mapSize.set(1024,1024);
+sun.shadow.camera.left=-45;
+sun.shadow.camera.right=45;
+sun.shadow.camera.top=45;
+sun.shadow.camera.bottom=-45;
+sun.shadow.camera.near=1;
+sun.shadow.camera.far=110;
+sun.shadow.bias=-0.0005;
 scene.add(sun);
 
-const controls=new PointerLockControls(camera,document.body);
-document.body.addEventListener('click',()=>controls.lock());
+// ===================================
+// PIXEL TEXTURES
+// ===================================
 
-const materials=[
-new THREE.MeshStandardMaterial({color:0x55a83c}),
-new THREE.MeshStandardMaterial({color:0x80512e}),
-new THREE.MeshStandardMaterial({color:0x888888}),
-new THREE.MeshStandardMaterial({color:0x9b6739})
+function makeTexture(colors,seed){
+ const canvas=document.createElement('canvas');
+ canvas.width=16;
+ canvas.height=16;
+ const ctx=canvas.getContext('2d');
+
+ let n=seed;
+ function random(){
+  n=(n*1664525+1013904223)>>>0;
+  return n/4294967296;
+ }
+
+ for(let y=0;y<16;y++){
+  for(let x=0;x<16;x++){
+   ctx.fillStyle=colors[
+    Math.floor(random()*colors.length)
+   ];
+   ctx.fillRect(x,y,1,1);
+  }
+ }
+
+ const texture=new THREE.CanvasTexture(canvas);
+ texture.magFilter=THREE.NearestFilter;
+ texture.minFilter=THREE.NearestFilter;
+ texture.colorSpace=THREE.SRGBColorSpace;
+ return texture;
+}
+
+const types=[
+ {
+  name:"Grass",icon:"🟩",color:0x62a940,
+  texture:makeTexture(
+   ['#5a9b35','#68ad40','#73b84b','#4f9130'],1
+  )
+ },
+ {
+  name:"Dirt",icon:"🟫",color:0x91603b,
+  texture:makeTexture(
+   ['#80502e','#95603a','#a16a43','#75482c'],2
+  )
+ },
+ {
+  name:"Stone",icon:"⬜",color:0x999999,
+  texture:makeTexture(
+   ['#858585','#999999','#777777','#aaaaaa'],3
+  )
+ },
+ {
+  name:"Wood",icon:"🪵",color:0x9b6838,
+  texture:makeTexture(
+   ['#80502c','#a36e3c','#926035','#b07a45'],4
+  )
+ },
+ {
+  name:"Leaves",icon:"🌿",color:0x347d35,
+  texture:makeTexture(
+   ['#276c2c','#37853a','#469744','#24612a'],5
+  )
+ },
+ {
+  name:"Sand",icon:"🟨",color:0xd8c17c,
+  texture:makeTexture(
+   ['#c9b276','#dfca8c','#e5d49b','#c4a968'],6
+  )
+ }
 ];
 
-const names=['Grass','Dirt','Stone','Wood'];
-let selected=0;
-const blocks=[];
-const geo=new THREE.BoxGeometry(1,1,1);
-
-function block(x,y,z,type){
-const mesh=new THREE.Mesh(geo,materials[type]);
-mesh.position.set(x,y,z);
-mesh.castShadow=true;
-mesh.receiveShadow=true;
-mesh.userData.type=type;
-scene.add(mesh);
-blocks.push(mesh);
-return mesh;
-}
-
-// Generate a block landscape
-for(let x=-14;x<=14;x++){
-for(let z=-14;z<=14;z++){
-const h=Math.floor(
-2+Math.sin(x*.35)*1.5+Math.cos(z*.3)*1.5
+const materials=types.map(t=>
+ new THREE.MeshStandardMaterial({
+  map:t.texture,
+  roughness:1,
+  metalness:0
+ })
 );
-for(let y=0;y<=h;y++){
-block(x,y,z,y===h?0:y>h-3?1:2);
-}
-}
+
+// ===================================
+// WORLD STORAGE
+// ===================================
+
+const world=new Map();
+const meshes=[];
+const boxGeometry=new THREE.BoxGeometry(1,1,1);
+
+function key(x,y,z){
+ return `${x},${y},${z}`;
 }
 
-// Trees
-function tree(x,z){
-for(let y=1;y<=4;y++)block(x,y+2,z,3);
-for(let dx=-2;dx<=2;dx++){
-for(let dz=-2;dz<=2;dz++){
-for(let dy=0;dy<=2;dy++){
-if(Math.abs(dx)+Math.abs(dz)<4)
-block(x+dx,dy+5,z+dz,0);
+function put(x,y,z,type){
+ world.set(key(x,y,z),{x,y,z,type});
 }
-}
-}
-}
-tree(5,4);tree(-6,-5);tree(9,-7);
 
-const keys={};
-addEventListener('keydown',e=>{
-keys[e.code]=true;
-if(e.code.startsWith('Digit')){
-selected=Math.min(3,Number(e.code.slice(5))-1);
-updateHotbar();
+function get(x,y,z){
+ return world.get(key(x,y,z));
 }
-});
-addEventListener('keyup',e=>keys[e.code]=false);
+
+function remove(x,y,z){
+ world.delete(key(x,y,z));
+}
+
+// ===================================
+// TERRAIN GENERATION
+// ===================================
+
+const SIZE=48;
+
+function heightAt(x,z){
+ return Math.floor(
+  4+
+  Math.sin(x*.22)*1.7+
+  Math.cos(z*.20)*1.6+
+  Math.sin((x+z)*.13)*1.2+
+  Math.cos((x-z)*.10)*.7
+ );
+}
+
+let seed=73421;
+function random(){
+ seed=(seed*1664525+1013904223)>>>0;
+ return seed/4294967296;
+}
+
+function generateWorld(){
+
+ for(let x=-SIZE/2;x<SIZE/2;x++){
+  for(let z=-SIZE/2;z<SIZE/2;z++){
+
+   const h=heightAt(x,z);
+
+   for(let y=0;y<=h;y++){
+    let type=2;
+
+    if(y===h)type=0;
+    else if(y>=h-3)type=1;
+
+    put(x,y,z,type);
+   }
+
+   // Small sandy patches
+   if(h<=3&&random()<.45){
+    remove(x,h,z);
+    put(x,h,z,5);
+   }
+  }
+ }
+
+ // ===================================
+ // TREES
+ // ===================================
+
+ for(let x=-SIZE/2+3;x<SIZE/2-3;x+=5){
+  for(let z=-SIZE/2+3;z<SIZE/2-3;z+=5){
+
+   if(random()>.45)continue;
+   if(Math.abs(x)<5&&Math.abs(z)<5)continue;
+
+   const h=heightAt(x,z);
+
+   // Trunk
+   for(let y=1;y<=4;y++){
+    put(x,h+y,z,3);
+   }
+
+   // Leaves
+   for(let dx=-2;dx<=2;dx++){
+    for(let dz=-2;dz<=2;dz++){
+     for(let dy=2;dy<=5;dy++){
+
+      if(Math.abs(dx)+Math.abs(dz)>4)continue;
+
+      const xx=x+dx;
+      const yy=h+dy;
+      const zz=z+dz;
+
+      if(!get(xx,yy,zz)){
+       put(xx,yy,zz,4);
+      }
+     }
+    }
+   }
+  }
+ }
+}
+
+// ===================================
+// RESTORE SAVED WORLD
+// ===================================
+
+let saved=false;
+
+try{
+ const data=localStorage.getItem("krugcraft_world");
+ if(data){
+  const blocks=JSON.parse(data);
+  for(const b of blocks){
+   if(Array.isArray(b)&&b.length===4){
+    put(b[0],b[1],b[2],b[3]);
+   }
+  }
+  saved=true;
+ }
+}catch(e){
+ console.log("Could not load saved world");
+}
+
+if(!saved)generateWorld();
+
+// ===================================
+// BUILD INSTANCED BLOCKS
+// ===================================
+
+function rebuild(){
+
+ for(const m of meshes){
+  scene.remove(m);
+ }
+ meshes.length=0;
+
+ const groups=types.map(()=>[]);
+
+ for(const b of world.values()){
+  groups[b.type].push(b);
+ }
+
+ groups.forEach((blocks,type)=>{
+
+  if(!blocks.length)return;
+
+  const mesh=new THREE.InstancedMesh(
+   boxGeometry,materials[type],blocks.length
+  );
+
+  const dummy=new THREE.Object3D();
+
+  blocks.forEach((b,i)=>{
+   dummy.position.set(b.x,b.y,b.z);
+   dummy.updateMatrix();
+   mesh.setMatrixAt(i,dummy.matrix);
+  });
+
+  mesh.instanceMatrix.needsUpdate=true;
+  mesh.castShadow=true;
+  mesh.receiveShadow=true;
+  mesh.userData.positions=blocks;
+  mesh.userData.type=type;
+
+  mesh.computeBoundingSphere();
+
+  scene.add(mesh);
+  meshes.push(mesh);
+ });
+
+ document.getElementById("blockCount").textContent=
+  "Blocks: "+world.size.toLocaleString();
+}
+
+rebuild();
+
+// ===================================
+// PLAYER
+// ===================================
+
+const spawnX=0;
+const spawnZ=0;
+const spawnY=heightAt(spawnX,spawnZ)+2;
+
+camera.position.set(spawnX,spawnY+1.62,spawnZ);
 
 let velocityY=0;
 let grounded=false;
-const raycaster=new THREE.Raycaster();
-const center=new THREE.Vector2(0,0);
+let selected=0;
 
-function targetBlock(){
-raycaster.setFromCamera(center,camera);
-const hits=raycaster.intersectObjects(blocks);
-return hits.find(h=>h.distance<7);
+const keys={};
+const playerRadius=.3;
+const playerHeight=1.75;
+
+function collides(px,feet,pz){
+
+ for(let x=Math.floor(px-playerRadius-.5);
+     x<=Math.floor(px+playerRadius+.5);x++){
+
+  for(let y=Math.floor(feet-.5);
+      y<=Math.floor(feet+playerHeight+.5);y++){
+
+   for(let z=Math.floor(pz-playerRadius-.5);
+       z<=Math.floor(pz+playerRadius+.5);z++){
+
+    const b=get(x,y,z);
+    if(!b)continue;
+
+    if(
+     Math.abs(px-x)<playerRadius+.5 &&
+     Math.abs(pz-z)<playerRadius+.5 &&
+     feet<y+.5 &&
+     feet+playerHeight>y-.5
+    )return true;
+   }
+  }
+ }
+ return false;
 }
 
-addEventListener('mousedown',e=>{
-if(!controls.isLocked)return;
-const hit=targetBlock();
-if(!hit)return;
-if(e.button===0){
-scene.remove(hit.object);
-blocks.splice(blocks.indexOf(hit.object),1);
-}
-if(e.button===2){
-const p=hit.object.position.clone()
-.add(hit.face.normal);
-block(Math.round(p.x),Math.round(p.y),Math.round(p.z),selected);
-}
+addEventListener("keydown",e=>{
+
+ keys[e.code]=true;
+
+ if(e.code==="Space")e.preventDefault();
+
+ if(e.code.startsWith("Digit")){
+  const n=Number(e.code.slice(5))-1;
+  if(n>=0&&n<types.length){
+   selected=n;
+   updateHotbar();
+  }
+ }
 });
-addEventListener('contextmenu',e=>e.preventDefault());
 
-const hotbar=document.getElementById('hotbar');
+addEventListener("keyup",e=>{
+ keys[e.code]=false;
+});
+
+// ===================================
+// HOTBAR
+// ===================================
+
+const hotbar=document.getElementById("hotbar");
+
 function updateHotbar(){
-hotbar.innerHTML='';
-names.forEach((n,i)=>{
-const d=document.createElement('div');
-d.className='slot '+(i===selected?'active':'');
-d.textContent=(i+1)+' '+n;
-hotbar.appendChild(d);
-});
+ hotbar.innerHTML="";
+
+ types.forEach((t,i)=>{
+  const slot=document.createElement("div");
+  slot.className="slot"+(selected===i?" active":"");
+  slot.innerHTML=
+   `<span class="symbol">${t.icon}</span>
+    <span>${i+1} ${t.name}</span>`;
+
+  slot.addEventListener("click",()=>{
+   selected=i;
+   updateHotbar();
+  });
+
+  hotbar.appendChild(slot);
+ });
 }
 updateHotbar();
 
-function animate(){
-requestAnimationFrame(animate);
-const speed=.12;
-if(controls.isLocked){
-if(keys.KeyW)controls.moveForward(speed);
-if(keys.KeyS)controls.moveForward(-speed);
-if(keys.KeyA)controls.moveRight(-speed);
-if(keys.KeyD)controls.moveRight(speed);
+// ===================================
+// BLOCK INTERACTION
+// ===================================
 
-if(keys.Space&&grounded){
-velocityY=.22;grounded=false;
+const raycaster=new THREE.Raycaster();
+raycaster.far=6;
+
+function getTarget(){
+ raycaster.setFromCamera(new THREE.Vector2(0,0),camera);
+ const hits=raycaster.intersectObjects(meshes,false);
+ return hits.length?hits[0]:null;
 }
-velocityY-=.012;
-camera.position.y+=velocityY;
-if(camera.position.y<5){
-camera.position.y=5;
-velocityY=0;grounded=true;
+
+let toastTimer;
+
+function toast(message){
+ const el=document.getElementById("toast");
+ el.textContent=message;
+ el.style.opacity=1;
+ clearTimeout(toastTimer);
+ toastTimer=setTimeout(()=>el.style.opacity=0,1400);
 }
+
+renderer.domElement.addEventListener("mousedown",e=>{
+
+ if(!controls.isLocked)return;
+
+ const hit=getTarget();
+ if(!hit||hit.instanceId===undefined)return;
+
+ const b=hit.object.userData.positions[hit.instanceId];
+ if(!b)return;
+
+ if(e.button===0){
+
+  remove(b.x,b.y,b.z);
+  rebuild();
+
+ }else if(e.button===2){
+
+  const normal=hit.face.normal.clone();
+  normal.transformDirection(hit.object.matrixWorld);
+
+  const x=b.x+Math.round(normal.x);
+  const y=b.y+Math.round(normal.y);
+  const z=b.z+Math.round(normal.z);
+
+  if(get(x,y,z)){
+   toast("That space is occupied!");
+   return;
+  }
+
+  const feet=camera.position.y-1.62;
+
+  if(collides(x,feet,z)){
+   toast("You cannot place a block inside yourself!");
+   return;
+  }
+
+  put(x,y,z,selected);
+  rebuild();
+ }
+});
+
+addEventListener("contextmenu",e=>e.preventDefault());
+
+// ===================================
+// MOUSE WHEEL HOTBAR
+// ===================================
+
+addEventListener("wheel",e=>{
+ if(!controls.isLocked)return;
+
+ selected=(selected+(e.deltaY>0?1:-1)+types.length)%types.length;
+ updateHotbar();
+},{passive:true});
+
+// ===================================
+// START GAME
+// ===================================
+
+const overlay=document.getElementById("overlay");
+
+document.getElementById("play").addEventListener("click",()=>{
+ controls.lock();
+});
+
+controls.addEventListener("lock",()=>{
+ overlay.style.display="none";
+});
+
+controls.addEventListener("unlock",()=>{
+ overlay.style.display="flex";
+});
+
+document.getElementById("fullscreen").onclick=()=>{
+ if(!document.fullscreenElement){
+  document.documentElement.requestFullscreen?.();
+ }else{
+  document.exitFullscreen?.();
+ }
+};
+
+// ===================================
+// SAVE WORLD
+// ===================================
+
+document.getElementById("save").onclick=()=>{
+ try{
+  const data=[...world.values()].map(b=>
+   [b.x,b.y,b.z,b.type]
+  );
+  localStorage.setItem("krugcraft_world",JSON.stringify(data));
+  toast("World saved!");
+ }catch(e){
+  toast("Save failed. Storage may be full.");
+ }
+};
+
+// ===================================
+// GAME LOOP
+// ===================================
+
+const clock=new THREE.Clock();
+const forward=new THREE.Vector3();
+const right=new THREE.Vector3();
+const movement=new THREE.Vector3();
+
+function animate(){
+
+ requestAnimationFrame(animate);
+
+ const dt=Math.min(clock.getDelta(),.05);
+
+ if(controls.isLocked){
+
+  const feet=camera.position.y-1.62;
+
+  camera.getWorldDirection(forward);
+  forward.y=0;
+  forward.normalize();
+
+  right.crossVectors(forward,new THREE.Vector3(0,1,0)).normalize();
+
+  movement.set(0,0,0);
+
+  if(keys.KeyW)movement.add(forward);
+  if(keys.KeyS)movement.sub(forward);
+  if(keys.KeyD)movement.add(right);
+  if(keys.KeyA)movement.sub(right);
+
+  if(movement.lengthSq()>0){
+   movement.normalize().multiplyScalar(5.5*dt);
+  }
+
+  const nx=camera.position.x+movement.x;
+  const nz=camera.position.z+movement.z;
+
+  if(!collides(nx,feet,camera.position.z)){
+   camera.position.x=nx;
+  }
+
+  if(!collides(camera.position.x,feet,nz)){
+   camera.position.z=nz;
+  }
+
+  if(keys.Space&&grounded){
+   velocityY=8;
+   grounded=false;
+  }
+
+  velocityY-=22*dt;
+
+  const oldY=camera.position.y;
+  camera.position.y+=velocityY*dt;
+
+  const newFeet=camera.position.y-1.62;
+
+  if(collides(
+   camera.position.x,
+   newFeet,
+   camera.position.z
+  )){
+   camera.position.y=oldY;
+
+   if(velocityY<0){
+    grounded=true;
+   }
+
+   velocityY=0;
+  }else{
+   grounded=false;
+  }
+
+  document.getElementById("coords").textContent=
+   "XYZ: "+
+   Math.floor(camera.position.x)+", "+
+   Math.floor(camera.position.y)+", "+
+   Math.floor(camera.position.z);
+ }
+
+ renderer.render(scene,camera);
 }
-renderer.render(scene,camera);
-}
+
 animate();
 
-addEventListener('resize',()=>{
-camera.aspect=innerWidth/innerHeight;
-camera.updateProjectionMatrix();
-renderer.setSize(innerWidth,innerHeight);
+// ===================================
+// RESIZE
+// ===================================
+
+addEventListener("resize",()=>{
+ camera.aspect=innerWidth/innerHeight;
+ camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);
+ renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
 });
+
 </script>
 </body>
 </html>
+
