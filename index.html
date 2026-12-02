@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>KRUGCRAFT ULTRA 5.0</title>
+<title>KRUGCRAFT ULTRA 6.0</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;overflow:hidden;background:#80bce9;font-family:Arial;color:white}
@@ -71,7 +71,7 @@ canvas{display:block}
 </head>
 <body>
 <div id="hud">
-<b>⛏ KRUGCRAFT ULTRA 5.0</b><br>
+<b>⛏ KRUGCRAFT ULTRA 6.0</b><br>
 Biome: <span id="biome">Plains</span><br>
 Position: <span id="coords">0,0,0</span><br>
 Loaded chunks: <span id="chunks">0</span><br>
@@ -83,7 +83,7 @@ FPS: <span id="fps">0</span>
 </div>
 <div id="cross">+</div>
 <div id="toast"></div>
-<div id="help">WASD MOVE · SPACE JUMP · TRACKPAD CLICK MINE/ATTACK · F BUILD · E MENU · CREATIVE: SPACE TWICE TO FLY · SHIFT DOWN</div>
+<div id="help">WASD MOVE · SPACE JUMP · TRACKPAD CLICK MINE/ATTACK · F BUILD · R EAT · E MENU · CREATIVE: SPACE TWICE TO FLY · SHIFT DOWN</div>
 <div id="jump"><button class="action" id="jumpbtn">⬆ JUMP</button></div>
 
 <div id="hotbar"></div>
@@ -98,7 +98,7 @@ FPS: <span id="fps">0</span>
 <div id="overlay">
 <div class="panel">
 <h1>KRUGCRAFT</h1>
-<h2>ULTRA 5.0</h2>
+<h2>ULTRA 6.0</h2>
 <p>Choose your starting biome, then press E in-game for blocks, inventory and crafting.</p>
 <div class="spawns" id="spawns"></div>
 <p id="spawninfo">Selected: Plains</p>
@@ -175,7 +175,7 @@ function countItem(name){return inventory[name]||0;}
 function giveItem(name,n=1){inventory[name]=(inventory[name]||0)+n;refreshMenu();}
 function takeItem(name,n=1){if(gameMode==='creative')return true;if(countItem(name)<n)return false;inventory[name]-=n;refreshMenu();return true;}
 function blockName(i){return types[i]?.[0]||'Block';}
-function blockItemName(i){return i===2?'Cobble':i===3?'Oak Log':blockName(i);}
+function blockItemName(i){return i===3||i===22?'Oak Log':i===8?'Cobble':blockName(i);}
 const blockDrops={0:'Grass',1:'Dirt',2:'Cobble',3:'Oak Log',4:'Leaves',5:'Sand',6:'Snow',7:'Water',8:'Cobble',9:'Planks',10:'Coal',11:'Raw Iron',12:'Raw Gold',13:'Diamond',14:'Emerald',15:'Redstone',16:'Crafting Table',17:'Furnace',18:'Glass',19:'Bricks',20:'Bedrock',21:'Obsidian',22:'Oak Log',23:'Torch',24:'Chest',25:'Bookshelf',26:'Wool',27:'Gravel',28:'Clay',29:'Ice',30:'Mossy Cobble',31:'Stone Bricks',32:'Pumpkin',33:'Hay Bale',34:'Snow Block',35:'Magma',36:'Netherrack',37:'End Stone'};
 const gearItems=['Wooden Sword','Stone Sword','Iron Sword','Wooden Pickaxe','Stone Pickaxe','Iron Pickaxe','Iron Helmet','Iron Chestplate','Iron Leggings','Iron Boots','Shield'];
 const recipes=[
@@ -333,7 +333,7 @@ function rebuildChunk(cx,cz){
  const chunk=chunkData.get(id);
  if(!chunk)return;
 
- for(const m of chunk.meshes)scene.remove(m);
+ for(const m of chunk.meshes){scene.remove(m);m.geometry.dispose();}
  chunk.meshes=[];
 
  const groups=types.map(()=>({p:[],n:[],uv:[]}));
@@ -528,10 +528,11 @@ addEventListener('keydown',e=>{
  }
  keys[e.code]=true;
  if(e.code==='KeyF')placeBlock();
+ if(e.code==='KeyR'&&!e.repeat)eat();
  if(e.code==='KeyE'){if(!e.repeat)toggleMenu();}
  if(e.code.startsWith('Digit')){
   const n=Number(e.code.slice(5))-1;
-  if(n>=0&&n<9){selected=[0,1,2,3,4,5,8,9,16][n];updateHotbar();}
+  if(n>=0&&n<9){selected=[0,1,8,22,4,5,9,16,23][n];updateHotbar();}
  }
 });
 addEventListener('keyup',e=>keys[e.code]=false);
@@ -543,7 +544,7 @@ addEventListener('keyup',e=>keys[e.code]=false);
 function updateHotbar(){
   const bar=document.getElementById('hotbar');
   bar.innerHTML='';
-  const hot=[0,1,2,3,4,5,8,9,16];
+  const hot=[0,1,8,22,4,5,9,16,23];
   hot.forEach((type,i)=>{
    const t=types[type],d=document.createElement('div');
    d.className='slot'+(type===selected?' active':'');
@@ -596,6 +597,8 @@ function mine(){
  const x=Math.floor(p.x+.5),y=Math.floor(p.y+.5),z=Math.floor(p.z+.5);
  const block=get(x,y,z);
  if(!block||(block.type===20&&gameMode==='survival'))return;
+ const hard=[2,8,10,11,12,13,14,15,17,21,31].includes(block.type);
+ if(hard&&gameMode==='survival'&&!Object.keys(inventory).some(n=>n.includes('Pickaxe')&&inventory[n]>0))return toast('Craft a pickaxe to mine this');
  edit(x,y,z,null);
  if(gameMode==='survival'){
   const drop=blockDrops[block.type];
@@ -611,7 +614,8 @@ function placeBlock(){
  const p=hit.point.clone().addScaledVector(hit.face.normal,.015);
  const x=Math.floor(p.x+.5),y=Math.floor(p.y+.5),z=Math.floor(p.z+.5);
  if(get(x,y,z))return;
- if(collides(x,camera.position.y-1.62,z))return toast('Cannot build inside yourself');
+ const feet=camera.position.y-1.62;
+ if(selected!==7&&Math.abs(camera.position.x-x)<.8&&Math.abs(camera.position.z-z)<.8&&feet<y+.5&&feet+1.8>y-.5)return toast('Cannot build inside yourself');
  const name=blockItemName(selected);
  if(gameMode==='survival'&&!takeItem(name,1))return toast(`You need ${name}`);
  edit(x,y,z,selected);refreshMenu();
@@ -695,11 +699,7 @@ function updateMobs(dt){
     mob.attack=0;
     const armorCount=Object.values(equippedArmor).filter(Boolean).length;
     health=Math.max(0,health-Math.max(1,2-armorCount));
-    if(health===0){
-     health=20;hunger=Math.max(0,hunger-3);
-     const sp=spawns[spawnChoice];camera.position.set(sp.x,heightAt(sp.x,sp.z,sp.name)+3,sp.z);
-     vy=0;grounded=false;creativeFlying=false;toast('You respawned at your starting biome');
-    }
+    if(health===0)respawn('You respawned at your starting biome');
     document.getElementById('status').textContent=`❤️ ${health}   🍗 ${hunger}`;
    }
   }
@@ -718,7 +718,7 @@ addEventListener('contextmenu',e=>e.preventDefault());
 
 addEventListener('wheel',e=>{
  if(!controls.isLocked)return;
- const hot=[0,1,2,3,4,5,8,9,16];
+ const hot=[0,1,8,22,4,5,9,16,23];
  const at=Math.max(0,hot.indexOf(selected));
  selected=hot[(at+(e.deltaY>0?1:hot.length-1))%hot.length];
  updateHotbar();
@@ -868,6 +868,22 @@ function refreshMenu(){
 }
 document.getElementById('status').onclick=()=>toggleMenu();
 document.getElementById('menu').addEventListener('mousedown',e=>e.stopPropagation());
+function showStatus(){
+ document.getElementById('status').textContent=gameMode==='creative'?`✨ CREATIVE${creativeFlying?' · FLYING':''}`:`❤️ ${health}   🍗 ${hunger}`;
+}
+function eat(){
+ if(!controls.isLocked||gameMode!=='survival')return;
+ if(hunger>=20)return toast('You are not hungry');
+ if(countItem('Raw Pork')<1)return toast('No food. Hunt a pig!');
+ takeItem('Raw Pork',1);hunger=Math.min(20,hunger+6);showStatus();toast('Yum!');
+}
+function respawn(message){
+ health=20;hunger=Math.max(10,hunger);
+ const sp=spawns[spawnChoice];
+ camera.position.set(sp.x,heightAt(sp.x,sp.z,sp.name)+3,sp.z);
+ vy=0;grounded=false;creativeFlying=false;updateChunks();showStatus();toast(message);
+}
+
 // =================================
 // SPAWN SCREEN
 // =================================
@@ -910,16 +926,21 @@ refreshMenu();
 // SAVE
 // =================================
 
-document.getElementById('save').onclick=()=>{
+let started=false;
+function saveGame(quiet){
  try{
   localStorage.setItem('krugcraft_edits',JSON.stringify([...edits]));
   localStorage.setItem('krugcraft_spawn',String(spawnChoice));
   localStorage.setItem('krugcraft_inventory',JSON.stringify(inventory));
   localStorage.setItem('krugcraft_mode',gameMode);
   localStorage.setItem('krugcraft_gear',JSON.stringify({equippedWeapon,equippedArmor}));
-  toast('World saved!');
- }catch(e){toast('Storage full!');}
-};
+  if(started)localStorage.setItem('krugcraft_player',JSON.stringify({p:camera.position.toArray(),health,hunger,spawn:spawnChoice}));
+  if(!quiet)toast('World saved!');
+ }catch(e){toast('Could not save!');}
+}
+document.getElementById('save').onclick=()=>saveGame(false);
+setInterval(()=>{if(started)saveGame(true);},20000);
+addEventListener('pagehide',()=>{if(started)saveGame(true);});
 
 document.getElementById('full').onclick=()=>{
  if(!document.fullscreenElement)document.documentElement.requestFullscreen?.();
@@ -930,25 +951,34 @@ document.getElementById('full').onclick=()=>{
 // START WORLD
 // =================================
 
-let lastCX=99999,lastCZ=99999;
+let lastCX=99999,lastCZ=99999,activeSpawn=-1;
 
 document.getElementById('play').onclick=()=>{
  if(!Object.keys(inventory).length){
   inventory['Dirt']=16;inventory['Planks']=12;inventory['Cobble']=8;
   inventory['Crafting Table']=1;inventory['Coal']=4;inventory['Stick']=4;inventory['Oak Log']=3;inventory['Raw Iron']=4;
  }
- const s=spawns[spawnChoice];
- const b=biomeAt(s.x,s.z);
- camera.position.set(s.x,heightAt(s.x,s.z,b)+3,s.z);
- updateChunks();
- lastCX=Math.floor(s.x/SIZE);
- lastCZ=Math.floor(s.z/SIZE);
+ if(!started||spawnChoice!==activeSpawn){
+  const s=spawns[spawnChoice];
+  camera.position.set(s.x,heightAt(s.x,s.z,s.name)+3,s.z);
+  let saved=null;
+  try{saved=JSON.parse(localStorage.getItem('krugcraft_player')||'null');}catch(e){}
+  if(!started&&saved&&saved.spawn===spawnChoice){
+   camera.position.fromArray(saved.p);health=saved.health;hunger=saved.hunger;
+  }
+  started=true;activeSpawn=spawnChoice;vy=0;
+  updateChunks();
+  lastCX=Math.floor(camera.position.x/SIZE);
+  lastCZ=Math.floor(camera.position.z/SIZE);
+  showStatus();
+ }
  playing=true;creativeFlying=false;
  document.getElementById('overlay').style.display='none';
  controls.lock();
 };
 
 controls.addEventListener('unlock',()=>{
+ for(const k in keys)keys[k]=false;
  if(playing&&!document.getElementById('menu').classList.contains('open'))document.getElementById('overlay').style.display='flex';
 });
 
@@ -956,7 +986,10 @@ controls.addEventListener('unlock',()=>{
 // GAME LOOP
 // =================================
 
+document.getElementById('jumpbtn').onclick=()=>{if(grounded){vy=7.2;grounded=false;}};
 const clock=new THREE.Clock();
+const daySky=new THREE.Color(0x87c9f5),nightSky=new THREE.Color(0x0b1430);
+let dayTime=0,hungerEffect=0;
 let frames=0,lastFPS=performance.now(),survivalClock=0;
 
 function animate(){
@@ -985,6 +1018,7 @@ function animate(){
    move.normalize().multiplyScalar(3.2*dt);
    movePlayer(move.x,move.z);
   }
+  const swimming=get(Math.round(camera.position.x),Math.round(camera.position.y-1.2),Math.round(camera.position.z))?.type===7;
 
   if(gameMode==='creative'&&creativeFlying){
    vy=0;grounded=false;
@@ -993,6 +1027,7 @@ function animate(){
   }else{
    const oldY=camera.position.y;
    vy-=22*dt;
+   if(swimming)vy=keys.Space?3:Math.max(vy,-2);
    camera.position.y+=vy*dt;
    if(collides(camera.position.x,camera.position.y-1.62,camera.position.z)){
     camera.position.y=oldY;
@@ -1001,6 +1036,23 @@ function animate(){
    }else grounded=false;
   }
   updateMobs(dt);
+
+  hungerEffect+=dt;
+  if(hungerEffect>=4){
+   hungerEffect=0;
+   if(gameMode==='survival'){
+    if(hunger>=16&&health<20)health++;
+    else if(hunger===0&&health>1)health--;
+    showStatus();
+   }
+  }
+
+  dayTime=(dayTime+dt)%480;
+  const light=Math.max(0,Math.min(1,.5+Math.cos(dayTime/480*Math.PI*2)*1.2));
+  scene.background.copy(nightSky).lerp(daySky,light);
+  scene.fog.color.copy(scene.background);
+  sun.intensity=.15+1.25*light;
+  scene.children.find(o=>o.isHemisphereLight).intensity=.6+1.5*light;
 
   if(camera.position.y< -15){
    const s=spawns[spawnChoice];
@@ -1043,6 +1095,5 @@ addEventListener('resize',()=>{
 </script>
 </body>
 </html>
-
 
 
